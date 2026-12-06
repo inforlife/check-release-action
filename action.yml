@@ -1,12 +1,20 @@
-name: "Check if a milestone can be released "
+name: "Check if a milestone can be released"
 description: "Check if all the conditions defined in the software quality plan for a milestone to be released are met."
-author: "dev@inforlife.ch"
 branding:
   icon: filter
   color: yellow
+
 runs:
   using: composite
   steps:
-    - run: |
-        bundle exec ruby run.rb
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        bundler-cache: true
+        working-directory: ${{ github.action_path }}
+
+    - name: Run milestone checks
       shell: bash
+      working-directory: ${{ github.action_path }}
+      run: bundle exec ruby run.rb
+
