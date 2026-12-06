@@ -12,9 +12,15 @@ runs:
       with:
         bundler-cache: true
         working-directory: ${{ github.action_path }}
+      env:
+        BUNDLE_GEMFILE: ${{ github.action_path }}/Gemfile
+        BUNDLE_LOCKFILE: ${{ github.action_path }}/Gemfile.lock
 
     - name: Run milestone checks
       shell: bash
       working-directory: ${{ github.action_path }}
+      env:
+        BUNDLE_GEMFILE: ${{ github.action_path }}/Gemfile
+        BUNDLE_LOCKFILE: ${{ github.action_path }}/Gemfile.lock
       run: bundle exec ruby run.rb
 
