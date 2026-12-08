@@ -320,7 +320,7 @@ http_interactions:
   recorded_at: Fri, 02 Jul 2021 09:58:04 GMT
 - request:
     method: get
-    uri: https://api.github.com/repos/inforlife/existing-repo/commits/master/check-runs
+    uri: https://api.github.com/repos/inforlife/existing-repo/commits/master/check-runs?per_page=100
     body:
       encoding: US-ASCII
       string: ''
