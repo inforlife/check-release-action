@@ -1,13 +1,16 @@
-
 require "octokit"
 
 class GitHub
   def initialize(repository:, milestone:)
     @repository = repository
     @milestone_title = milestone
+
     @client = Octokit::Client.new(
       access_token: ENV["GITHUB_ACCESS_TOKEN"]
     )
+
+    # Automatically retrieve all API pages.
+    @client.auto_paginate = true
   end
 
   def exist_milestone?
@@ -40,13 +43,10 @@ class GitHub
     # Fail closed if no required checks are configured.
     return false if required.nil? || required.empty?
 
-    # Retrieve all check runs, not just the first API page.
-    runs = @client.paginate(
-      :check_runs_for_ref,
+    runs = @client.check_runs_for_ref(
       @repository,
-      default_branch,
-      per_page: 100
-    ).flat_map(&:check_runs)
+      default_branch
+    ).check_runs
 
     # Every required check must exist and have succeeded.
     required.all? do |required_name|
