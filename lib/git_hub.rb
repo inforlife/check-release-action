@@ -19,19 +19,19 @@ class GitHub
   end
 
   def all_issues_labeled?
-    milestone_issues.map do |issue|
+    milestone_issues.map { |issue|
       issue[:labels].map { |label| label[:name] }
-    end.all? do |label_list|
+    }.all? { |label_list|
       label_list.include?("accepted") &&
         (label_list.include?("approved") ||
          label_list.include?("confirmed"))
-    end
+    }
   end
 
   def missing_tag?
-    @client.tags(@repository).none? do |tag|
+    @client.tags(@repository).none? { |tag|
       tag[:name] == @milestone_title
-    end
+    }
   end
 
   def required_checks_pass?
@@ -55,16 +55,16 @@ class GitHub
     end
 
     # Every required check must exist and have succeeded.
-    required.all? do |required_name|
-      matching_runs = runs.select do |check|
+    required.all? { |required_name|
+      matching_runs = runs.select { |check|
         check[:name] == required_name
-      end
+      }
 
-      matching_runs.any? do |check|
+      matching_runs.any? { |check|
         check[:status] == "completed" &&
           check[:conclusion] == "success"
-      end
-    end
+      }
+    }
   end
 
   private
@@ -75,9 +75,9 @@ class GitHub
       state: "all",
       sort: "created",
       direction: "desc"
-    ).detect do |milestone|
+    ).detect { |milestone|
       milestone[:title] == @milestone_title
-    end
+    }
   end
 
   def milestone_issues
@@ -99,13 +99,13 @@ class GitHub
     else
       @client.get(
         "repos/#{@repository}/rules/branches/#{default_branch}"
-      ).select do |rule|
+      ).select { |rule|
         rule[:type] == "required_status_checks"
-      end.flat_map do |rule|
+      }.flat_map { |rule|
         rule.dig(:parameters, :required_status_checks) || []
-      end.map do |check|
+      }.map { |check|
         check[:context]
-      end.compact.uniq
+      }.compact.uniq
     end
   end
 
