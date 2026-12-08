@@ -1,14 +1,17 @@
+
 require "octokit"
 
 class GitHub
   def initialize(repository:, milestone:)
     @repository = repository
     @milestone_title = milestone
-    @client ||= Octokit::Client.new(access_token: ENV["GITHUB_ACCESS_TOKEN"])
+    @client = Octokit::Client.new(
+      access_token: ENV["GITHUB_ACCESS_TOKEN"]
+    )
   end
 
   def exist_milestone?
-    milestone != nil
+    !milestone.nil?
   end
 
   def all_issues_closed?
@@ -16,48 +19,93 @@ class GitHub
   end
 
   def all_issues_labeled?
-    milestone_issues.map { |issue| issue[:labels].map { |label| label[:name] } }
-                    .all? { |label_list| label_list.include?("accepted") &&
-                                        (label_list.include?("approved") ||
-                                         label_list.include?("confirmed")) }
+    milestone_issues.map do |issue|
+      issue[:labels].map { |label| label[:name] }
+    end.all? do |label_list|
+      label_list.include?("accepted") &&
+        (label_list.include?("approved") ||
+         label_list.include?("confirmed"))
+    end
   end
 
   def missing_tag?
-    @client.tags(@repository).none? { |tag| tag[:name] == @milestone_title }
+    @client.tags(@repository).none? do |tag|
+      tag[:name] == @milestone_title
+    end
   end
 
   def required_checks_pass?
-    @client.check_runs_for_ref(@repository, default_branch)
-           .check_runs.select { |check| required_status_checks.include?(check[:name]) }
-           .all? { |check| check[:status] == "completed" && check[:conclusion] == "success" }
+    required = required_status_checks
+
+    # Fail closed if no required checks are configured.
+    return false if required.nil? || required.empty?
+
+    # Retrieve all check runs, not just the first API page.
+    runs = @client.paginate(
+      :check_runs_for_ref,
+      @repository,
+      default_branch,
+      per_page: 100
+    ).flat_map(&:check_runs)
+
+    # Every required check must exist and have succeeded.
+    required.all? do |required_name|
+      matching_runs = runs.select do |check|
+        check[:name] == required_name
+      end
+
+      matching_runs.any? do |check|
+        check[:status] == "completed" &&
+          check[:conclusion] == "success"
+      end
+    end
   end
 
   private
 
   def milestone
-    @milestone ||= @client.milestones(@repository, state: "all", sort: "created", direction: "desc")
-                          .detect { |milestone| milestone[:title] == @milestone_title }
+    @milestone ||= @client.milestones(
+      @repository,
+      state: "all",
+      sort: "created",
+      direction: "desc"
+    ).detect do |milestone|
+      milestone[:title] == @milestone_title
+    end
   end
 
   def milestone_issues
-    @client.issues(@repository, milestone: milestone[:number], state: "all")
+    @client.issues(
+      @repository,
+      milestone: milestone[:number],
+      state: "all"
+    )
   end
 
   def required_status_checks
-    protection = @client.branch_protection(@repository, default_branch)
+    protection = @client.branch_protection(
+      @repository,
+      default_branch
+    )
 
     if protection
-      protection[:required_status_checks][:contexts]
+      protection.dig(:required_status_checks, :contexts) || []
     else
-      @client.get("repos/#{@repository}/rules/branches/#{default_branch}")
-             .select { |rule| rule[:type] = "required_status_checks" }
-             .flat_map { |rule| rule.dig(:parameters, :required_status_checks) }
-             .compact
-             .map { |check| check[:context] }
+      @client.get(
+        "repos/#{@repository}/rules/branches/#{default_branch}"
+      ).select do |rule|
+        rule[:type] == "required_status_checks"
+      end.flat_map do |rule|
+        rule.dig(:parameters, :required_status_checks) || []
+      end.map do |check|
+        check[:context]
+      end.compact.uniq
     end
   end
 
   def default_branch
-    @default_branch ||= @client.repository(@repository)[:default_branch]
+    @default_branch ||= @client.repository(
+      @repository
+    )[:default_branch]
   end
 end
